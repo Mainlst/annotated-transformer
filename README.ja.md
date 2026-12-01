@@ -19,6 +19,19 @@ source .venv/bin/activate
 
 依存パッケージには、CUDA 11.3向けにビルドされたPyTorch 1.11が含まれます。そのホイールはLinux x86-64とWindows x86-64に対応しています。CUDAを使うには対応するNVIDIA GPUとドライバーが必要です。CPUでの実行にも対応しています。`uv sync` は `pyproject.toml` に定義された依存関係を使います。
 
+# ノートブックの実行
+
+`uv run jupyter notebook` でJupyterを起動し、`AnnotatedTransformer.ipynb` または `AnnotatedTransformer.ja.ipynb` を開いて、セルを順番に実行します。初回は独英対訳データセットMulti30kを `.data/multi30k` にダウンロードし、次回以降はキャッシュを利用します。トークン化にはspaCyの組み込みトークナイザを使うため、学習済みのspaCyモデルは不要です。
+
+デフォルトでは、CPUとGPUのどちらでも試せる軽量なデモとして、小さなモデルを64文対で1エポック学習します。翻訳結果は処理の流れを示すためのもので、論文の結果とは比較できません。元の大きなモデルとデータセット全体で8エポック学習する場合は、Jupyterの起動前にモードを指定します。
+
+```sh
+ANNOTATED_TRANSFORMER_MODE=full uv run jupyter notebook
+```
+
+完全な学習には大幅に多くの時間とメモリが必要で、CUDA対応GPUを推奨します。設定が異なるチェックポイントは別々に保存されます。
+GPUが利用可能な環境でもCPUを使う場合は、`ANNOTATED_TRANSFORMER_DEVICE=cpu uv run jupyter notebook` でJupyterを起動してください。
+
 # ノートブックのセットアップ
 
 The Annotated Transformerは [jupytext](https://github.com/mwouts/jupytext) を使って作成されています。

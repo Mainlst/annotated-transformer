@@ -26,6 +26,30 @@ support Linux x86-64 and Windows x86-64. A compatible NVIDIA GPU and driver
 are needed to use CUDA; CPU execution is also supported. The `pyproject.toml`
 file is the source of dependencies for `uv sync`.
 
+# Running the notebook
+
+Start Jupyter with `uv run jupyter notebook` and open either
+`AnnotatedTransformer.ipynb` or `AnnotatedTransformer.ja.ipynb`. Run the
+cells in order. The first run downloads the Multi30k German–English data into
+`.data/multi30k`; subsequent runs use the local cache. The notebook uses
+spaCy's built-in German and English tokenizers, so pretrained spaCy models are
+not required.
+
+By default, the translation example runs a small demonstration on either CPU
+or GPU: it trains for one epoch on 64 sentence pairs with a reduced model.
+Its translations illustrate the workflow and are not comparable to the paper's
+results. To use the original larger model and train on the full dataset for
+eight epochs, set the mode before starting Jupyter:
+
+```sh
+ANNOTATED_TRANSFORMER_MODE=full uv run jupyter notebook
+```
+
+Full training requires substantially more time and memory; a CUDA GPU is
+recommended. Checkpoints for different configurations are stored separately.
+To use the CPU even when a GPU is available, start Jupyter with
+`ANNOTATED_TRANSFORMER_DEVICE=cpu uv run jupyter notebook`.
+
 # Notebook Setup
 
 The Annotated Transformer is created using [jupytext](https://github.com/mwouts/jupytext).
