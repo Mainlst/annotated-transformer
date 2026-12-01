@@ -105,6 +105,7 @@
 # %% id="v1-1MX6oTsp9"
 import os
 from os.path import exists
+from collections import Counter
 from functools import lru_cache
 import gzip
 import itertools
@@ -123,7 +124,6 @@ from torch.optim.lr_scheduler import LambdaLR
 import pandas as pd
 import altair as alt
 from torch.utils.data import DataLoader
-from torchtext.vocab import build_vocab_from_iterator
 import spacy
 import GPUtil
 import warnings
@@ -1418,7 +1418,7 @@ def example_simple_model():
 # %% [markdown] id="8y9dpfolTsqL" tags=[]
 # ## Data Loading
 #
-# > We will load the dataset using torchtext and spacy for
+# > We download the Multi30k dataset directly and use spaCy for
 # > tokenization.
 
 # %%
@@ -1541,15 +1541,57 @@ def yield_tokens(data_iter, tokenizer, index):
 # %% id="jU3kVlV5okC-" tags=[]
 
 
+class Vocabulary:
+    """Map tokens to integer IDs, using the unknown token as a fallback."""
+
+    def __init__(self, tokens):
+        self._tokens = list(tokens)
+        self._indices = {token: i for i, token in enumerate(self._tokens)}
+        if (
+            self._tokens[: len(SPECIALS)] != SPECIALS
+            or len(self._indices) != len(self._tokens)
+        ):
+            raise ValueError("Vocabulary must start with unique special tokens")
+
+    @classmethod
+    def from_iterator(cls, iterator, min_freq=2):
+        counts = Counter()
+        for tokens in iterator:
+            counts.update(tokens)
+        # Sort by descending frequency, then alphabetically for ties.
+        words = [
+            token
+            for token, count in sorted(
+                counts.items(), key=lambda item: (-item[1], item[0])
+            )
+            if count >= min_freq and token not in SPECIALS
+        ]
+        return cls(SPECIALS + words)
+
+    def __len__(self):
+        return len(self._tokens)
+
+    def __contains__(self, token):
+        return token in self._indices
+
+    def __getitem__(self, token):
+        return self._indices.get(token, self._indices["<unk>"])
+
+    def __call__(self, tokens):
+        return [self[token] for token in tokens]
+
+    def get_itos(self):
+        return list(self._tokens)
+
+
 def build_vocabulary(spacy_de, spacy_en, train_limit=None, root=MULTI30K_DIR):
     # Never expose validation/test sentences when building vocabularies.
     train = load_multi30k("train", limit=train_limit, root=root)
     vocabs = []
     for index, tokenizer in enumerate((spacy_de, spacy_en)):
-        vocab = build_vocab_from_iterator(
-            yield_tokens(train, tokenizer, index), min_freq=2, specials=SPECIALS
+        vocab = Vocabulary.from_iterator(
+            yield_tokens(train, tokenizer, index), min_freq=2
         )
-        vocab.set_default_index(vocab["<unk>"])
         vocabs.append(vocab)
     return tuple(vocabs)
 
@@ -1562,17 +1604,26 @@ def load_vocab(spacy_de, spacy_en, train_limit=None, root=MULTI30K_DIR):
     # vocabulary produced by the original pretrained tokenizer or other corpus.
     cache_key = f"{MULTI30K_REVISION}:{train_limit}:spacy-blank:{spacy.__version__}"
     cache_id = hashlib.sha256(cache_key.encode()).hexdigest()[:16]
-    cache_path = root / f"vocab-{cache_id}.pt"
+    # A distinct, versioned format avoids loading old serialized vocab objects.
+    cache_path = root / f"vocab-v1-{cache_id}.json"
     if cache_path.exists():
-        vocab_src, vocab_tgt = torch.load(cache_path, map_location="cpu")
+        with cache_path.open(encoding="utf-8") as stream:
+            src_tokens, tgt_tokens = json.load(stream)
+        vocab_src, vocab_tgt = Vocabulary(src_tokens), Vocabulary(tgt_tokens)
     else:
         vocab_src, vocab_tgt = build_vocabulary(
             spacy_de, spacy_en, train_limit=train_limit, root=root
         )
-        fd, temp_name = tempfile.mkstemp(prefix=".vocab-", suffix=".pt", dir=root)
-        os.close(fd)
+        fd, temp_name = tempfile.mkstemp(
+            prefix=".vocab-", suffix=".json", dir=root
+        )
         try:
-            torch.save((vocab_src, vocab_tgt), temp_name)
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump(
+                    [vocab_src.get_itos(), vocab_tgt.get_itos()],
+                    stream,
+                    ensure_ascii=False,
+                )
             os.replace(temp_name, cache_path)
         finally:
             if os.path.exists(temp_name):
@@ -1590,11 +1641,9 @@ if is_interactive_notebook() and RUN_EXAMPLES:
 
 # %% [markdown] id="-l-TFwzfTsqL"
 #
-# > Batching matters a ton for speed. We want to have very evenly
-# > divided batches, with absolutely minimal padding. To do this we
-# > have to hack a bit around the default torchtext batching. This
-# > code patches their default batching to make sure we search over
-# > enough sentences to find tight batches.
+# > Batching matters a ton for speed. Here we use PyTorch's DataLoader
+# > and pad each sequence to a configured maximum length. Longer
+# > sequences are truncated while preserving the start and end tokens.
 
 # %% [markdown] id="kDEj-hCgokC-" tags=[] jp-MarkdownHeadingCollapsed=true
 # ## Iterators
@@ -1798,6 +1847,7 @@ def train_worker(
 
 # %% tags=[]
 def train_distributed_model(vocab_src, vocab_tgt, spacy_de, spacy_en, config):
+    from the_annotated_transformer import Vocabulary as WorkerVocabulary
     from the_annotated_transformer import train_worker
 
     ngpus = torch.cuda.device_count()
@@ -1807,6 +1857,9 @@ def train_distributed_model(vocab_src, vocab_tgt, spacy_de, spacy_en, config):
     os.environ["MASTER_PORT"] = "12356"
     print(f"Number of GPUs detected: {ngpus}")
     print("Spawning training processes ...")
+    # Use an importable class so workers can unpickle notebook vocabularies.
+    vocab_src = WorkerVocabulary(vocab_src.get_itos())
+    vocab_tgt = WorkerVocabulary(vocab_tgt.get_itos())
     mp.spawn(
         train_worker,
         nprocs=ngpus,
@@ -1855,7 +1908,9 @@ def load_trained_model():
         torch.manual_seed(0)
         train_model(vocab_src, vocab_tgt, spacy_de, spacy_en, config)
 
-    checkpoint = torch.load(config["checkpoint_path"], map_location="cpu")
+    checkpoint = torch.load(
+        config["checkpoint_path"], map_location="cpu", weights_only=True
+    )
     if (checkpoint.get("signature") != config["signature"] or
             checkpoint.get("model_config") != config["model"]):
         raise ValueError("Checkpoint does not match the current model and vocabulary")

@@ -14,17 +14,18 @@ http://nlp.seas.harvard.edu/annotated-transformer/
 # Package Dependencies
 
 Install the dependencies with [uv](https://docs.astral.sh/uv/). This creates
-the virtual environment using Python 3.9 and the versions in `uv.lock`:
+the virtual environment using Python 3.13 and the versions in `uv.lock`:
 
 ```sh
 uv sync
 source .venv/bin/activate
 ```
 
-The dependencies include the CUDA 11.3 build of PyTorch 1.11, whose wheels
-support Linux x86-64 and Windows x86-64. A compatible NVIDIA GPU and driver
-are needed to use CUDA; CPU execution is also supported. The `pyproject.toml`
-file is the source of dependencies for `uv sync`.
+The dependencies include PyTorch 2.14.1. On Linux x86-64, its PyPI wheel
+uses CUDA 13.0 libraries. A compatible NVIDIA GPU and driver are needed to
+use CUDA; CPU execution is also supported. The `pyproject.toml` file is the
+source of dependencies for `uv sync`. TorchText and TorchData are no longer
+required; the notebook builds its vocabulary using standard Python.
 
 # Running the notebook
 

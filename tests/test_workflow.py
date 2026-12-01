@@ -1,6 +1,7 @@
 """Small, offline regression tests for the notebook's training workflow."""
 
 import gzip
+import json
 import os
 import tempfile
 import unittest
@@ -207,6 +208,40 @@ class DatasetTests(unittest.TestCase):
             self.assertIn("cat", vocab_en)
             self.assertNotIn("hund", vocab_de)
             self.assertNotIn("dog", vocab_en)
+
+    def test_vocabulary_order_and_unknown_tokens(self):
+        vocab = transformer.Vocabulary.from_iterator(
+            [["z", "a", "b", "single", "<unk>"],
+             ["z", "z", "b", "a", "<unk>"]]
+        )
+        expected = transformer.SPECIALS + ["z", "a", "b"]
+        self.assertEqual(vocab.get_itos(), expected)
+        self.assertEqual(len(vocab), len(expected))
+        self.assertNotIn("single", vocab)
+        self.assertEqual(vocab["missing"], vocab["<unk>"])
+        self.assertEqual(vocab(["z", "missing", "<s>"]), [4, 3, 0])
+
+    def test_vocabulary_json_cache_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.write_split(root, "train", "de", "katze\nkatze\n")
+            self.write_split(root, "train", "en", "cat\ncat\n")
+            de, en = transformer.load_tokenizers()
+            vocabs = transformer.load_vocab(de, en, root=root)
+            paths = list(root.glob("vocab-v1-*.json"))
+            self.assertEqual(len(paths), 1)
+            self.assertEqual(
+                json.loads(paths[0].read_text(encoding="utf-8")),
+                [vocab.get_itos() for vocab in vocabs],
+            )
+            with patch.object(transformer, "build_vocabulary") as build:
+                cached = transformer.load_vocab(de, en, root=root)
+                build.assert_not_called()
+            self.assertEqual(
+                [vocab.get_itos() for vocab in cached],
+                [vocab.get_itos() for vocab in vocabs],
+            )
+            self.assertEqual(cached[0]["unknown"], cached[0]["<unk>"])
 
 
 class VisualizationTests(unittest.TestCase):

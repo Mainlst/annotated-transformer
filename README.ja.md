@@ -10,14 +10,14 @@ http://nlp.seas.harvard.edu/annotated-transformer/
 
 # パッケージの依存関係
 
-[uv](https://docs.astral.sh/uv/) で依存パッケージをインストールします。Python 3.9と `uv.lock` に記載されたバージョンを使う仮想環境が作成されます。
+[uv](https://docs.astral.sh/uv/) で依存パッケージをインストールします。Python 3.13と `uv.lock` に記載されたバージョンを使う仮想環境が作成されます。
 
 ```sh
 uv sync
 source .venv/bin/activate
 ```
 
-依存パッケージには、CUDA 11.3向けにビルドされたPyTorch 1.11が含まれます。そのホイールはLinux x86-64とWindows x86-64に対応しています。CUDAを使うには対応するNVIDIA GPUとドライバーが必要です。CPUでの実行にも対応しています。`uv sync` は `pyproject.toml` に定義された依存関係を使います。
+依存パッケージにはPyTorch 2.14.1が含まれます。Linux x86-64向けのPyPIホイールはCUDA 13.0のライブラリを使用します。CUDAを使うには対応するNVIDIA GPUとドライバーが必要です。CPUでの実行にも対応しています。`uv sync` は `pyproject.toml` に定義された依存関係を使います。語彙の構築にはPython標準ライブラリを使用するため、TorchTextとTorchDataは不要です。
 
 # ノートブックの実行
 
