@@ -26,6 +26,7 @@ uses CUDA 13.0 libraries. A compatible NVIDIA GPU and driver are needed to
 use CUDA; CPU execution is also supported. The `pyproject.toml` file is the
 source of dependencies for `uv sync`. TorchText and TorchData are no longer
 required; the notebook builds its vocabulary using standard Python.
+Existing vocabulary caches are rebuilt in the new format.
 
 # Running the notebook
 
@@ -78,7 +79,7 @@ make html
 
 # Formatting and Linting
 
-To keep the code formatting clean, the annotated transformer git repo has a git action to check that the code conforms to [PEP8 coding standards](https://www.python.org/dev/peps/pep-0008/).
+GitHub Actions checks for Python errors and runs the offline workflow tests. The following commands can also be used to check formatting against [PEP 8](https://peps.python.org/pep-0008/).
 
 To make this easier, there are two `Makefile` build targets to run automatic code formatting with black and flake8.
 
@@ -96,6 +97,6 @@ make black
 make flake
 ```
 
-(or manually call flake8 `flake8 --show-source the_annotated_transformer.py) to check for PEP8 violations.
+(or manually call flake8 `flake8 --show-source the_annotated_transformer.py`) to check for PEP 8 violations.
 
-It's recommended to run these two commands and fix any flake8 errors that arise, when submitting a PR, otherwise the github actions CI will report an error.
+Before submitting a PR, run `uv run --locked python3 -m unittest discover -s tests -v` to check the training workflow.

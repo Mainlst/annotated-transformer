@@ -1144,7 +1144,10 @@ def example_learning_schedule():
         alt.Chart(opts_data)
         .mark_line()
         .properties(width=600)
-        .encode(x="step", y="Learning Rate", color="model_size:warmup:N")
+        .encode(
+            x="step", y="Learning Rate",
+            color=alt.Color(field="model_size:warmup", type="nominal"),
+        )
         .interactive()
     )
 

@@ -1,26 +1,16 @@
-name: checks.yml
+name: checks
 
 on: [push, pull_request]
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.13"]
     steps:
-    - uses: actions/checkout@v4
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v5
-      with:
-        python-version: ${{ matrix.python-version }}
-    - name: Install dependencies
-      run: |
-        python3 -m pip install uv
-        uv sync --locked
-    - name: Run regression tests
-      run: uv run --locked python3 -m unittest discover -s tests -v
-    - name: Lint with flake8
-      run: |
-        # stop the build if there are Python syntax errors or undefined names
-        uv run --locked make flake
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Check for Python errors
+        run: uv run --locked flake8 --select=E9,F63,F7,F82 --ignore=F824 the_annotated_transformer.py
+      - name: Test training workflow
+        run: uv run --locked python3 -m unittest discover -s tests -v

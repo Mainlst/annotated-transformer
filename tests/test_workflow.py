@@ -245,6 +245,12 @@ class DatasetTests(unittest.TestCase):
 
 
 class VisualizationTests(unittest.TestCase):
+    def test_learning_schedule_preserves_color_field(self):
+        chart = transformer.example_learning_schedule().to_dict()
+        self.assertEqual(
+            chart["encoding"]["color"]["field"], "model_size:warmup"
+        )
+
     def test_nested_attention_charts_can_be_serialized(self):
         chart = (
             alt.Chart(pd.DataFrame({"x": [0], "y": [1]}))

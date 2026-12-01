@@ -17,7 +17,7 @@ uv sync
 source .venv/bin/activate
 ```
 
-依存パッケージにはPyTorch 2.14.1が含まれます。Linux x86-64向けのPyPIホイールはCUDA 13.0のライブラリを使用します。CUDAを使うには対応するNVIDIA GPUとドライバーが必要です。CPUでの実行にも対応しています。`uv sync` は `pyproject.toml` に定義された依存関係を使います。語彙の構築にはPython標準ライブラリを使用するため、TorchTextとTorchDataは不要です。
+依存パッケージにはPyTorch 2.14.1が含まれます。Linux x86-64向けのPyPIホイールはCUDA 13.0のライブラリを使用します。CUDAを使うには対応するNVIDIA GPUとドライバーが必要です。CPUでの実行にも対応しています。`uv sync` は `pyproject.toml` に定義された依存関係を使います。語彙の構築にはPython標準ライブラリを使用するため、TorchTextとTorchDataは不要です。既存の語彙キャッシュは新形式で作り直します。
 
 # ノートブックの実行
 
@@ -60,7 +60,7 @@ make html
 
 # フォーマットと静的解析
 
-コードの書式を整えるため、このリポジトリではコードが [PEP 8のコーディング規約](https://www.python.org/dev/peps/pep-0008/) に準拠しているかをGitHub Actionsで確認しています。
+GitHub ActionsではPythonのエラーとオフラインのワークフローテストを確認しています。次のコマンドで [PEP 8のコーディング規約](https://peps.python.org/pep-0008/) に沿った書式の確認もできます。
 
 これを手軽に実行できるように、blackとflake8を使う2つの `Makefile` ターゲットが用意されています。[black](https://github.com/psf/black#installation) と [flake8](https://flake8.pycqa.org/en/latest/) がインストールされていることを確認してください。
 
@@ -80,4 +80,4 @@ make flake
 
 または、`flake8 --show-source the_annotated_transformer.py` を直接実行します。
 
-プルリクエストを提出する際は、GitHub ActionsのCIでエラーにならないよう、両方のコマンドを実行してflake8のエラーを修正することを推奨します。
+プルリクエストの提出前には、`uv run --locked python3 -m unittest discover -s tests -v` で学習ワークフローのテストを実行してください。
