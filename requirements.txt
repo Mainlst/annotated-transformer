@@ -6,7 +6,7 @@ torch==1.11.0+cu113
 torchdata==0.3.0
 torchtext==0.12
 spacy==3.2
-altair==4.1
+altair==4.2.2
 jupytext==1.13
 flake8
 black
